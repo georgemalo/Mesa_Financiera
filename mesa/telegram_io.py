@@ -1,4 +1,6 @@
 """Comunicación con Telegram mediante la Bot API (solo peticiones HTTP, sin librerías extra)."""
+import json
+
 import requests
 
 from . import config
@@ -12,13 +14,36 @@ def _url(metodo):
     return f"https://api.telegram.org/bot{config.TELEGRAM_BOT_TOKEN}/{metodo}"
 
 
-def enviar(chat_id, texto):
-    respuesta = requests.post(_url("sendMessage"),
-                              data={"chat_id": chat_id, "text": texto[:LIMITE_MENSAJE]}, timeout=20)
+def enviar(chat_id, texto, botones=None):
+    """Envía texto. `botones` es una lista de filas de botones en línea: [[{"text":..., "callback_data":...}]]."""
+    datos_envio = {"chat_id": chat_id, "text": texto[:LIMITE_MENSAJE]}
+    if botones:
+        datos_envio["reply_markup"] = json.dumps({"inline_keyboard": botones})
+    respuesta = requests.post(_url("sendMessage"), data=datos_envio, timeout=20)
     datos = respuesta.json()
     if not datos.get("ok"):
         raise RuntimeError(f"Telegram rechazó el mensaje: {datos.get('description')}")
     return datos
+
+
+def enviar_documento(chat_id, ruta, leyenda=""):
+    """Envía un archivo (por ejemplo el reporte PDF)."""
+    with open(ruta, "rb") as archivo:
+        respuesta = requests.post(_url("sendDocument"), data={"chat_id": chat_id, "caption": leyenda[:1000]},
+                                  files={"document": archivo}, timeout=60)
+    datos = respuesta.json()
+    if not datos.get("ok"):
+        raise RuntimeError(f"Telegram rechazó el archivo: {datos.get('description')}")
+    return datos
+
+
+def responder_callback(callback_id, texto=""):
+    """Quita el relojito del botón. Si el botón es viejo Telegram lo rechaza; no es un error grave."""
+    try:
+        requests.post(_url("answerCallbackQuery"), data={"callback_query_id": callback_id, "text": texto[:150]},
+                      timeout=20)
+    except requests.RequestException:
+        pass
 
 
 def verificar_bot():
@@ -36,7 +61,7 @@ def preparar_polling():
 
 def obtener_mensajes(offset=None, espera=0):
     """Mensajes pendientes. Telegram los guarda hasta 24 h si nadie los lee."""
-    parametros = {"timeout": espera}
+    parametros = {"timeout": espera, "allowed_updates": json.dumps(["message", "callback_query"])}
     if offset is not None:
         parametros["offset"] = offset
     datos = requests.get(_url("getUpdates"), params=parametros, timeout=espera + 15).json()

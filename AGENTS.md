@@ -35,6 +35,7 @@ Usa siempre estos nombres (Batuta, Iris, Euler, Vera) al explicar el sistema: co
 | Cadena real | `python analizar.py AAPL` |
 | Cadena real + Telegram | `python analizar.py AAPL --telegram` |
 | Saber el chat_id | `python obtener_chat_id.py` (antes escribe "hola" al bot) |
+| Menú en Telegram | `/menu AAPL` (botones), `/kpis`, `/fundamental`, `/tecnico`, `/valuacion`, `/pdf`, `/precio`, `/estado` |
 | Bot en vivo | `python bot_continuo.py` (Ctrl + C para detener) |
 
 Las llaves se leen de variables de entorno o del archivo `.env` (plantilla: `.env.example`).
@@ -50,6 +51,7 @@ Cuando te pidan ejecutar o probar la actividad, sigue este orden y reporta cada 
 
 ## Estructura
 - `mesa/config.py` llaves y modos · `mesa/agentes.py` los 3 agentes · `mesa/pipeline.py` el orquestador
-- `mesa/telegram_io.py` Bot API · `mesa/comandos.py` interpreta `/analiza`
+- `mesa/telegram_io.py` Bot API (texto, botones, documentos) · `mesa/comandos.py` interpreta comandos, atajos (`3 MSFT`) y botones
+- `mesa/datos.py` Iris ampliada (fundamentales, valuación, indicadores técnicos) · `mesa/vistas.py` textos del menú · `mesa/reporte.py` PDF
 - `revisar_telegram.py` lo usa GitHub Actions cada 10 minutos (funciona con la computadora apagada)
 - `.github/workflows/` automatizaciones · `tests/` pruebas en simulación
