@@ -1,7 +1,8 @@
 # Mesa Financiera en la nube: funciona con tu computadora apagada.
-#  · Cada 10 minutos revisa si escribiste /analiza TICKER en Telegram y responde.
-#  · También puedes lanzarlo a mano (incluso desde la app de GitHub en tu celular):
-#    Actions → mesa-financiera → Run workflow → escribe el ticker.
+#  · El disparador es tu solicitud en Telegram: escribe /analiza TICKER.
+#  · El cron corre solo, sin intervención: cada 10 minutos revisa Telegram y, si hay una
+#    solicitud nueva, ejecuta el análisis (datos de Yahoo Finance) y te responde.
+#  · Respaldo manual (también desde la app de GitHub): Actions → mesa-financiera → Run workflow.
 name: mesa-financiera
 
 on:
@@ -10,9 +11,9 @@ on:
   workflow_dispatch:
     inputs:
       ticker:
-        description: "Ticker a analizar (déjalo vacío para solo revisar Telegram)"
+        description: "Ticker a analizar (vacío = solo revisar Telegram, como el cron)"
         required: false
-        default: "AAPL"
+        default: ""
       simulacion:
         description: "Modo simulación (sin gastar llaves)"
         type: boolean
@@ -33,7 +34,6 @@ jobs:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
       MODO_SIMULACION: ${{ inputs.simulacion && '1' || '0' }}
       TICKER: ${{ inputs.ticker }}  # se pasa como variable, nunca se pega dentro del comando
     steps:

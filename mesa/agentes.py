@@ -1,6 +1,6 @@
 """Los tres agentes de la Mesa Financiera.
 
-  Iris  · La Recolectora  (Agente 1) → consulta Alpha Vantage por MCP y entrega una FICHA (JSON)
+  Iris  · La Recolectora  (Agente 1) → consulta Yahoo Finance (yfinance) y entrega una FICHA (JSON)
   Euler · El Analista     (Agente 2) → recibe la ficha, Python calcula y Claude interpreta → ANÁLISIS (JSON)
   Vera  · La Comunicadora (Agente 3) → recibe el análisis y redacta la NOTA final para Telegram
   (Batuta, el orquestador que los dirige, vive en mesa/pipeline.py)
@@ -8,6 +8,7 @@
 Regla de oro: los números los calcula el código; la IA solo interpreta.
 """
 import json
+from datetime import datetime, timezone
 
 from . import config
 
@@ -28,27 +29,13 @@ def _cliente_claude():
     return _cliente
 
 
-def llamar_claude(system, mensaje, usar_mcp=False, max_tokens=900):
-    """Envía un mensaje a Claude. Devuelve (texto, herramientas_MCP_usadas)."""
-    base = dict(model=config.MODELO, max_tokens=max_tokens, system=system,
-                messages=[{"role": "user", "content": mensaje}])
-    cliente = _cliente_claude()
-    if usar_mcp:
-        respuesta = cliente.beta.messages.create(
-            **base,
-            mcp_servers=[{
-                "type": "url",
-                "url": f"https://mcp.alphavantage.co/mcp?apikey={config.ALPHAVANTAGE_API_KEY}",
-                "name": "alphavantage",
-            }],
-            tools=[{"type": "mcp_toolset", "mcp_server_name": "alphavantage"}],
-            betas=["mcp-client-2025-11-20"],
-        )
-    else:
-        respuesta = cliente.messages.create(**base)
+def llamar_claude(system, mensaje, max_tokens=900):
+    """Envía un mensaje a Claude. Devuelve (texto, [])."""
+    respuesta = _cliente_claude().messages.create(
+        model=config.MODELO, max_tokens=max_tokens, system=system,
+        messages=[{"role": "user", "content": mensaje}])
     texto = "".join(b.text for b in respuesta.content if b.type == "text").strip()
-    herramientas = [b.name for b in respuesta.content if b.type == "mcp_tool_use"]
-    return texto, herramientas
+    return texto, []
 
 
 def extraer_json(texto):
@@ -70,15 +57,32 @@ def a_numero(valor):
 # ----------------------------------------------------------------------
 # IRIS · La Recolectora (Agente 1)
 # ----------------------------------------------------------------------
-PROMPT_RECOLECTOR = """Eres Iris, la Recolectora (Agente 1) de una mesa financiera educativa.
-Tu personalidad: curiosa y meticulosa; jamás inventas un dato.
-Tarea: obtener datos REALES de la acción indicada con las herramientas de Alpha Vantage.
-Reglas:
-- Haz como máximo 2 consultas: cotización actual y datos generales de la empresa.
-- NUNCA inventes cifras. Si un dato no está disponible, escribe null.
-- Responde SOLO con un JSON con estas claves exactas:
-  ticker, nombre, sector, precio, cambio_pct, fecha_dato, pe_ratio, beta,
-  max_52s, min_52s, cap_mercado_usd"""
+def obtener_datos_yahoo(ticker):
+    """Iris consulta Yahoo Finance con yfinance (sin llave). Un dato ausente queda en None; nunca se inventa."""
+    import yfinance as yf
+    info = yf.Ticker(ticker).info or {}
+    precio = info.get("currentPrice") or info.get("regularMarketPrice")
+    if precio is None:
+        raise ValueError(f"Yahoo Finance no devolvió precio para {ticker}")
+    anterior = info.get("regularMarketPreviousClose") or info.get("previousClose")
+    cambio = round((precio - anterior) / anterior * 100, 2) if anterior else None   # lo calcula el código
+    marca = info.get("regularMarketTime")
+    fecha = (datetime.fromtimestamp(marca, timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+             if marca else datetime.now(timezone.utc).strftime("%Y-%m-%d UTC"))
+    return {
+        "ticker": ticker,
+        "nombre": info.get("longName") or info.get("shortName"),
+        "sector": info.get("sector"),
+        "precio": precio,
+        "cambio_pct": cambio,
+        "fecha_dato": fecha,
+        "pe_ratio": info.get("trailingPE"),
+        "beta": info.get("beta"),
+        "max_52s": info.get("fiftyTwoWeekHigh"),
+        "min_52s": info.get("fiftyTwoWeekLow"),
+        "cap_mercado_usd": info.get("marketCap"),
+        "moneda": info.get("currency"),
+    }
 
 DATOS_DEMO = {
     "nombre": "Empresa ficticia (simulación)", "sector": "Tecnología",
@@ -99,13 +103,11 @@ def agente_recolector(ticker):
     if config.MODO_SIMULACION:
         return ficha_demo(ticker, "modo simulación"), []
     try:
-        texto, herramientas = llamar_claude(PROMPT_RECOLECTOR, f"Acción: {ticker}", usar_mcp=True)
-        ficha = extraer_json(texto)
-        ficha["ticker"] = ticker
-        ficha["fuente"] = "Alpha Vantage vía MCP"
-        return ficha, herramientas
-    except Exception as error:                     # MCP caído, cuota agotada o JSON inválido
-        return ficha_demo(ticker, f"MCP no disponible: {type(error).__name__}"), []
+        ficha = obtener_datos_yahoo(ticker)
+        ficha["fuente"] = "Yahoo Finance vía yfinance"
+        return ficha, ["yfinance"]
+    except Exception as error:   # Yahoo caído, bloqueo por exceso de consultas o ticker inexistente
+        return ficha_demo(ticker, f"Yahoo Finance no disponible: {type(error).__name__}"), []
 
 
 # ----------------------------------------------------------------------

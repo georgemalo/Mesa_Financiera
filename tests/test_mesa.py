@@ -60,12 +60,12 @@ def test_cadena_completa_output_es_input():
         assert json.load(f)["ticker"] == "MSFT"
 
 
-def test_mcp_caido_usa_respaldo_demo(monkeypatch):
+def test_yahoo_caido_usa_respaldo_demo(monkeypatch):
     monkeypatch.setattr(config, "MODO_SIMULACION", False)
 
     def falla(*args, **kwargs):
         raise ConnectionError("sin red")
-    monkeypatch.setattr(agentes, "llamar_claude", falla)
+    monkeypatch.setattr(agentes, "obtener_datos_yahoo", falla)
     ficha, herramientas = agentes.agente_recolector("AAPL")
     assert "DEMO" in ficha["fuente"] and herramientas == []
 
@@ -74,10 +74,11 @@ def test_agentes_reales_encadenan_con_claude_simulado(monkeypatch):
     """Imita las respuestas de Claude para revisar el camino 'real' sin gastar llaves."""
     monkeypatch.setattr(config, "MODO_SIMULACION", False)
 
-    def claude_falso(system, mensaje, usar_mcp=False, max_tokens=900):
-        if usar_mcp:
-            return ('{"nombre":"IBM","sector":"Tech","precio":"250.5","cambio_pct":"-0.8%",'
-                    '"pe_ratio":"40.1","beta":"0.7","max_52s":"300","min_52s":"200"}', ["GLOBAL_QUOTE"])
+    monkeypatch.setattr(agentes, "obtener_datos_yahoo", lambda t: {
+        "ticker": t, "nombre": "IBM", "sector": "Tech", "precio": 250.5, "cambio_pct": -0.8,
+        "pe_ratio": 40.1, "beta": 0.7, "max_52s": 300, "min_52s": 200})
+
+    def claude_falso(system, mensaje, max_tokens=900):
         if "Analista" in system:
             datos = json.loads(mensaje)
             assert datos["indicadores"]["posicion_rango_52s_pct"] == 50.5   # recibió la entrega 1
@@ -87,8 +88,8 @@ def test_agentes_reales_encadenan_con_claude_simulado(monkeypatch):
 
     monkeypatch.setattr(agentes, "llamar_claude", claude_falso)
     r = pl.pipeline("IBM", avisar=lambda t: None)
-    assert r["herramientas_mcp"] == ["GLOBAL_QUOTE"]
-    assert r["entrega_1_ficha"]["fuente"] == "Alpha Vantage vía MCP"
+    assert r["herramientas_mcp"] == ["yfinance"]
+    assert r["entrega_1_ficha"]["fuente"] == "Yahoo Finance vía yfinance"
     assert r["entrega_3_nota"].endswith(agentes.DESCARGO)                   # el descargo se garantiza
 
 

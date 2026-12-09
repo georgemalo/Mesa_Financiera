@@ -4,8 +4,7 @@ from .telegram_io import chat_autorizado, enviar
 
 AYUDA = ("🤖 Mesa Financiera de 3 agentes\n"
          "/analiza TICKER → ejemplo: /analiza AAPL\n"
-         "Batuta dirige: Iris (datos por MCP) → Euler (análisis) → Vera (nota)\n"
-         "Límite gratuito de Alpha Vantage: 25 consultas al día.")
+         "Batuta dirige: Iris (datos de Yahoo Finance) → Euler (análisis) → Vera (nota)")
 
 
 def es_analisis(texto):
