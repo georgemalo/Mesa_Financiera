@@ -60,7 +60,11 @@ def a_numero(valor):
 def obtener_datos_yahoo(ticker):
     """Iris consulta Yahoo Finance con yfinance (sin llave). Un dato ausente queda en None; nunca se inventa."""
     import yfinance as yf
-    info = yf.Ticker(ticker).info or {}
+    return ficha_desde_info(ticker, yf.Ticker(ticker).info or {})
+
+
+def ficha_desde_info(ticker, info):
+    """Convierte el diccionario `info` de yfinance en la ficha básica de Iris."""
     precio = info.get("currentPrice") or info.get("regularMarketPrice")
     if precio is None:
         raise ValueError(f"Yahoo Finance no devolvió precio para {ticker}")

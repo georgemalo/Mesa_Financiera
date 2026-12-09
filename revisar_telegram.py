@@ -6,7 +6,7 @@ corre la cadena de agentes para cada uno, responde y termina.
 import sys
 
 from mesa import config
-from mesa.comandos import atender
+from mesa.comandos import atender, atender_callback
 from mesa.telegram_io import confirmar_leidos, obtener_mensajes, preparar_polling, verificar_bot
 
 
@@ -32,10 +32,14 @@ def main():
     for actualizacion in lote:
         mensaje = actualizacion.get("message")
         try:
+            resultado = None
             if mensaje:
                 resultado = atender(mensaje)
-                if resultado:
-                    print(f"✅ {resultado['ticker']} atendido · evidencia: {resultado['archivo']}")
+            elif actualizacion.get("callback_query"):
+                resultado = atender_callback(actualizacion["callback_query"])
+            if resultado:
+                print(f"✅ {resultado['ticker']} · {resultado.get('accion', 'analiza')} atendido "
+                      f"· evidencia: {resultado.get('archivo_pdf') or resultado.get('archivo') or '—'}")
         except Exception as error:                           # un error no detiene a los demás
             print(f"⚠️ Error con el mensaje {actualizacion['update_id']}: {type(error).__name__}: {error}")
         finally:

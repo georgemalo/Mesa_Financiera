@@ -8,7 +8,7 @@ import time
 import requests
 
 from mesa import config
-from mesa.comandos import atender
+from mesa.comandos import atender, atender_callback
 from mesa.telegram_io import obtener_mensajes, preparar_polling, verificar_bot
 
 
@@ -21,11 +21,13 @@ def main():
         try:
             for actualizacion in obtener_mensajes(offset=offset, espera=30):
                 offset = actualizacion["update_id"] + 1
-                if "message" in actualizacion:
-                    try:
+                try:
+                    if "message" in actualizacion:
                         atender(actualizacion["message"])
-                    except Exception as error:
-                        print(f"⚠️ {type(error).__name__}: {error}")
+                    elif "callback_query" in actualizacion:
+                        atender_callback(actualizacion["callback_query"])
+                except Exception as error:
+                    print(f"⚠️ {type(error).__name__}: {error}")
         except requests.RequestException as error:
             print("Conexión inestable, reintento en 5 s:", error)
             time.sleep(5)

@@ -22,6 +22,18 @@ Tú en Telegram: /analiza AAPL
         └─► Vera  · Comunicadora ─ redacta la nota ───────────────────► mensaje en Telegram
 ```
 
+## Menú en Telegram
+
+Escribe `/menu AAPL` y el bot responde con botones (KPIs · Fundamental · Técnico · Valuación · Completo · PDF).
+También funcionan los comandos `/kpis AAPL`, `/fundamental AAPL`, `/tecnico AAPL`, `/valuacion AAPL`,
+`/analiza AAPL` (análisis completo con IA), `/pdf AAPL`, `/precio AAPL` y `/estado`,
+y el atajo numérico: `3 MSFT` equivale a `/tecnico MSFT`.
+
+Las vistas KPIs, Fundamental, Técnico, Valuación y Precio las calcula Python con datos de Yahoo Finance
+(no gastan saldo de Claude). `/analiza` y `/pdf` sí llaman a Claude (Euler y Vera).
+Con GitHub Actions el bot revisa Telegram cada 10 minutos, así que la respuesta puede tardar;
+con `python bot_continuo.py` responde al instante mientras el programa esté abierto.
+
 ## Paso cero: crea tu propia copia
 
 👉 **[Usar esta plantilla](https://github.com/new?template_owner=eldamorales&template_name=mesa-financiera-telegram)**
